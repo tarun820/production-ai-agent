@@ -51,6 +51,28 @@ class UsageMetrics(BaseModel):
     cost_usd: float = Field(default=0.0, ge=0.0)
 
 
+class UserMemoryRecord(BaseModel):
+    """Durable cross-conversation memory record scoped by user_id."""
+
+    memory_id: str
+    user_id: str
+    memory_type: Literal["semantic", "episodic", "procedural"] = "semantic"
+    key: str
+    content: str
+    source_thread_id: str
+    created_at: datetime
+
+
+class UserMemoryCreateRequest(BaseModel):
+    """Payload to explicitly store a cross-conversation user memory."""
+
+    user_id: str = Field(min_length=1, max_length=128)
+    memory_type: Literal["semantic", "episodic", "procedural"] = "semantic"
+    key: str = Field(min_length=1, max_length=128)
+    content: str = Field(min_length=2, max_length=1000)
+    source_thread_id: str = "manual"
+
+
 class ChatRequest(BaseModel):
     """Incoming POST /chat payload validated at the FastAPI boundary."""
 
@@ -66,6 +88,13 @@ class ChatRequest(BaseModel):
         min_length=1,
         max_length=128,
         pattern=r"^[a-zA-Z0-9._-]+$",
+    )
+    user_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        pattern=r"^[a-zA-Z0-9._-]+$",
+        description="Optional cross-conversation user identifier (defaults to session_id).",
     )
     model_tier: ModelTier = "balanced"
     provider_preference: ProviderRoute = "auto"
@@ -109,6 +138,7 @@ class ChatResponse(BaseModel):
     answer: str
     citations: list[Citation] = Field(default_factory=list)
     tool_calls: list[ToolCallRecord] = Field(default_factory=list)
+    user_memories: list[UserMemoryRecord] = Field(default_factory=list)
     cache_hit: bool = False
     provider_used: str
     model_used: str

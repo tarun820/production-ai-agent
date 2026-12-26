@@ -23,6 +23,7 @@ class AgentState(TypedDict, total=False):
 
     tool_calls: list[dict[str, Any]]
     citations: list[dict[str, Any]]
+    user_memories: list[dict[str, Any]]
     history: list[dict[str, Any]]
 
     draft_answer: str

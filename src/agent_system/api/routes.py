@@ -27,6 +27,8 @@ from agent_system.contracts.schemas import (
     TraceDetail,
     TraceSummary,
     UsageMetrics,
+    UserMemoryCreateRequest,
+    UserMemoryRecord,
 )
 from agent_system.data.chunker import chunk_text
 from agent_system.evals.runner import run_offline_eval_suite
@@ -159,10 +161,20 @@ async def chat(
         )
     )
 
-    # 2. FAST STATE: Redis TTL Response Cache lookup
+    # 2. FAST STATE: Redis TTL Response Cache lookup (plus Week 10 cross-conversation memory)
+    mem_user_id = payload.user_id or payload.session_id
+    container.memory_store.extract_from_message(
+        user_id=mem_user_id,
+        thread_id=payload.thread_id,
+        message=payload.message,
+    )
+    user_memories = container.memory_store.list_for_user(mem_user_id)
+    mem_sig = container.memory_store.signature(mem_user_id)
+    cache_message = f"{payload.message}|mem={mem_sig}" if mem_sig else payload.message
+
     corpus_version = await container.durable_store.get_corpus_version()
     cache_key = build_cache_key(
-        message=payload.message,
+        message=cache_message,
         corpus_version=corpus_version,
         model_tier=payload.model_tier,
         provider_preference=payload.provider_preference,
@@ -250,6 +262,7 @@ async def chat(
                 answer=cached["answer"],
                 citations=[Citation(**c) for c in cached["citations"]],
                 tool_calls=[ToolCallRecord(**t) for t in cached["tool_calls"]],
+                user_memories=user_memories,
                 cache_hit=True,
                 provider_used=cached["provider_used"],
                 model_used=cached["model_used"],
@@ -296,6 +309,7 @@ async def chat(
                 "model_tier": payload.model_tier,
                 "provider_preference": payload.provider_preference,
                 "require_human_review": payload.require_human_review,
+                "user_memories": [m.model_dump(mode="json") for m in user_memories],
                 "history": history,
                 "layer_events": [],
                 "span_records": [],
@@ -444,6 +458,7 @@ async def chat(
         answer=answer_text,
         citations=citations,
         tool_calls=tool_calls,
+        user_memories=user_memories,
         cache_hit=False,
         provider_used=provider_used,
         model_used=model_used,
@@ -690,3 +705,42 @@ async def architecture_metrics(
         available_providers=container.settings.available_providers(),
         observability_sinks=container.telemetry.active_sinks(),
     )
+
+
+@router.get("/memories/{user_id}", response_model=list[UserMemoryRecord], tags=["Agent Memory"])
+async def list_user_memories(
+    user_id: str,
+    container: AppContainer = Depends(get_container),
+) -> list[UserMemoryRecord]:
+    """List durable cross-conversation memories scoped by user_id."""
+    return container.memory_store.list_for_user(user_id)
+
+
+@router.post(
+    "/memories",
+    response_model=UserMemoryRecord,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Agent Memory"],
+)
+async def create_user_memory(
+    payload: UserMemoryCreateRequest,
+    container: AppContainer = Depends(get_container),
+) -> UserMemoryRecord:
+    """Explicitly save a cross-conversation user memory."""
+    return container.memory_store.save(
+        user_id=payload.user_id,
+        memory_type=payload.memory_type,
+        key=payload.key,
+        content=payload.content,
+        source_thread_id=payload.source_thread_id,
+    )
+
+
+@router.get("/mcp/manifest", tags=["MCP"])
+async def mcp_manifest(container: AppContainer = Depends(get_container)) -> dict[str, object]:
+    """Inspect tools exposed over the Model Context Protocol (MCP) server."""
+    tools = await container.mcp_server.list_tools()
+    return {
+        "server_name": container.mcp_server.name,
+        "tools": [{"name": t.name, "description": t.description} for t in tools],
+    }

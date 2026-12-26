@@ -322,6 +322,7 @@ class AgentRuntime:
             history=state.get("history", []),
             model_tier=state.get("model_tier", "balanced"),  # type: ignore[arg-type]
             provider_preference=state.get("provider_preference", "auto"),  # type: ignore[arg-type]
+            user_memories=state.get("user_memories", []),
         )
 
         events = list(state.get("layer_events", []))

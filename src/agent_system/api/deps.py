@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import Request
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from mcp.server.mcpserver import MCPServer
 
 from agent_system.agent.graph import AgentRuntime
 from agent_system.config import Settings, get_settings
@@ -15,6 +16,8 @@ from agent_system.data.embeddings import Embedder, create_embedder
 from agent_system.data.knowledge_seed import DEFAULT_KNOWLEDGE_DOCS
 from agent_system.data.postgres import DurableStore, PostgresStore
 from agent_system.llm.gateway import ModelGateway
+from agent_system.mcp_server import create_agent_mcp_server
+from agent_system.memory.long_term import LongTermUserMemoryStore
 from agent_system.observability.telemetry import OutOfBandTelemetry
 from agent_system.state.redis_store import FastStateStore, RedisFastStateStore
 
@@ -30,6 +33,8 @@ class AppContainer:
     model_gateway: ModelGateway
     telemetry: OutOfBandTelemetry
     agent_runtime: AgentRuntime
+    memory_store: LongTermUserMemoryStore
+    mcp_server: MCPServer
     checkpointer_ok: bool = True
     exit_stack: AsyncExitStack = field(default_factory=AsyncExitStack)
 
@@ -72,7 +77,7 @@ async def build_container(
     checkpointer: BaseCheckpointSaver[Any] | None = None,
     auto_seed: bool = True,
 ) -> AppContainer:
-    """Initialize all 9 layers and return a ready AppContainer."""
+    """Initialize all 9 layers + memory & MCP and return a ready AppContainer."""
     cfg = settings or get_settings()
     exit_stack = AsyncExitStack()
 
@@ -110,6 +115,12 @@ async def build_container(
         model_gateway=gateway,
         checkpointer=active_checkpointer,
     )
+    memory_store = LongTermUserMemoryStore()
+    mcp_server = create_agent_mcp_server(
+        durable_store=store,
+        embedder=embedder,
+        memory_store=memory_store,
+    )
 
     if auto_seed:
         await seed_default_corpus_if_empty(store, embedder)
@@ -122,6 +133,8 @@ async def build_container(
         model_gateway=gateway,
         telemetry=telemetry,
         agent_runtime=runtime,
+        memory_store=memory_store,
+        mcp_server=mcp_server,
         checkpointer_ok=checkpointer_ok,
         exit_stack=exit_stack,
     )
