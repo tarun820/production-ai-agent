@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 
 import httpx
 import pytest
+from langgraph.checkpoint.memory import MemorySaver
 
 from agent_system.api.deps import AppContainer, build_container
 from agent_system.config import Settings
@@ -32,6 +33,7 @@ async def offline_container(test_settings: Settings) -> AsyncIterator[AppContain
         test_settings,
         durable_store=InMemoryDurableStore(),
         fast_state=InMemoryFastStateStore(),
+        checkpointer=MemorySaver(),
         auto_seed=True,
     )
     try:
