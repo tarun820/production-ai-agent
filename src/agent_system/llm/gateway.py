@@ -188,11 +188,14 @@ class ModelGateway:
         history: list[dict[str, Any]],
         model_tier: ModelTier,
         provider_preference: ProviderRoute,
+        user_memories: list[dict[str, Any]] | None = None,
     ) -> LLMResult:
         """Execute a governed LLM completion with budget enforcement, retries, and fallback."""
         await self.check_budget(session_id)
         candidates = self.resolve_route_candidates(model_tier, provider_preference)
-        messages = self._build_messages(query, citations, tool_calls, history)
+        messages = self._build_messages(
+            query, citations, tool_calls, history, user_memories=user_memories
+        )
 
         started = time.perf_counter()
         total_attempts = 0
@@ -200,7 +203,9 @@ class ModelGateway:
 
         for provider, model in candidates:
             if provider == "demo":
-                answer = self._synthesize_grounded_demo(query, citations, tool_calls)
+                answer = self._synthesize_grounded_demo(
+                    query, citations, tool_calls, user_memories=user_memories
+                )
                 prompt_tokens = self.estimate_tokens(" ".join(m["content"] for m in messages))
                 completion_tokens = self.estimate_tokens(answer)
                 cost_usd = self.compute_cost_usd(model, prompt_tokens, completion_tokens)
@@ -301,6 +306,7 @@ class ModelGateway:
         citations: list[Citation],
         tool_calls: list[ToolCallRecord],
         history: list[dict[str, Any]],
+        user_memories: list[dict[str, Any]] | None = None,
     ) -> list[dict[str, str]]:
         context_blocks: list[str] = []
         for idx, c in enumerate(citations, start=1):
@@ -308,10 +314,15 @@ class ModelGateway:
                 f"[{idx}] {c.document_title} (source={c.source}, score={c.score:.2f}):\n{c.excerpt}"
             )
         tool_blocks = [f"- Tool `{t.tool_name}`({t.arguments}) => {t.result}" for t in tool_calls]
+        memory_blocks = [
+            f"- ({m.get('memory_type', 'semantic')}/{m.get('key', 'note')}): {m.get('content', '')}"
+            for m in (user_memories or [])
+        ]
 
         system_prompt = (
             "You are a Production AI Knowledge Assistant. Answer accurately using the retrieved "
             "knowledge chunks and tool outputs below. Cite evidence inline using [1], [2], etc. "
+            "Respect the user's cross-conversation memory preferences when present. "
             "If the retrieved knowledge does not contain enough evidence to answer, clearly state "
             "that the indexed knowledge base does not cover that topic."
         )
@@ -324,6 +335,8 @@ class ModelGateway:
                 messages.append({"role": role, "content": content})
 
         augmented_user = f"Question: {query}\n"
+        if memory_blocks:
+            augmented_user += "\nCross-Conversation User Memory:\n" + "\n".join(memory_blocks)
         if context_blocks:
             augmented_user += "\nRetrieved Knowledge (Postgres + pgvector):\n" + "\n\n".join(
                 context_blocks
@@ -339,6 +352,7 @@ class ModelGateway:
         query: str,
         citations: list[Citation],
         tool_calls: list[ToolCallRecord],
+        user_memories: list[dict[str, Any]] | None = None,
     ) -> str:
         """Deterministic, evidence-grounded synthesis used when running offline/without API keys."""
         q_tokens = {
@@ -348,6 +362,11 @@ class ModelGateway:
         }
 
         sections: list[str] = []
+        if user_memories:
+            mem_summary = "; ".join(
+                f"{m.get('key', 'note')}={m.get('content', '')}" for m in user_memories[:3]
+            )
+            sections.append(f"**Applied User Memory**: {mem_summary}")
         if tool_calls:
             tool_lines = [f"- **{tc.tool_name}**: {tc.result}" for tc in tool_calls]
             sections.append("**Tool Execution Summary**\n" + "\n".join(tool_lines))

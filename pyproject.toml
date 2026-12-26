@@ -19,6 +19,7 @@ dependencies = [
     "opik>=1.4.0",
     "httpx>=0.28.0",
     "python-multipart>=0.0.18",
+    "mcp>=2.0.0",
 ]
 
 [dependency-groups]
@@ -30,6 +31,7 @@ dev = [
 
 [project.scripts]
 agent-server = "agent_system.main:run"
+agent-mcp = "agent_system.mcp_server:run_stdio"
 
 [build-system]
 requires = ["hatchling"]

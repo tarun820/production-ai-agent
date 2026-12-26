@@ -26,6 +26,8 @@ Full-stack reference implementation of a **Production AI Agent System** built fr
 | **7. MODEL ACCESS** | Governed `LiteLLM` single-route gateway (`OpenAI` \| `Anthropic` \| `Other`) with retries, fallbacks, USD budgets (`HTTP 402`), and grounded offline demo mode | [`src/agent_system/llm/gateway.py`](src/agent_system/llm/gateway.py) |
 | **8. OBSERVABILITY** | Non-blocking out-of-band async queue emitting spans, token usage, latency, and errors to `Langfuse`, `Opik`, and Postgres | [`src/agent_system/observability/telemetry.py`](src/agent_system/observability/telemetry.py) |
 | **9. QUALITY / CI** | Offline gate with `uv` (`uv.lock`), `Ruff` lint/format, `Pytest` unit/API/integration tests, and golden RAG evaluations | [`tests/`](tests/), [`src/agent_system/evals/runner.py`](src/agent_system/evals/runner.py), [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| **10. AGENT MEMORY** | Cross-conversation semantic/episodic/procedural user memory (`GET/POST /memories`, `user_id` scoping) | [`src/agent_system/memory/long_term.py`](src/agent_system/memory/long_term.py) |
+| **11. MCP SERVER** | Standard Model Context Protocol (`MCPServer`) exposing `rag_search`, `safe_calculator`, `architecture_inspector`, and memory tools (`GET /mcp/manifest`, `uv run agent-mcp`) | [`src/agent_system/mcp_server.py`](src/agent_system/mcp_server.py) |
 
 ---
 
