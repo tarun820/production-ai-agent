@@ -7,6 +7,10 @@ Full-stack reference implementation of a **Production AI Agent System** built fr
   - [20 AI Engineering Concepts Explained](https://jamwithai.substack.com/p/20-ai-engineering-concepts-explained)
   - [System Design for Engineers: All Concepts in One Place](https://jamwithai.substack.com/p/system-design-for-engineers-all-concepts)
 
+<p align="center">
+  <img src="docs/images/architecture.jpg" alt="Production AI Agent System 9-Layer Architecture" width="820" />
+</p>
+
 ---
 
 ## 9-Layer Architecture Overview
