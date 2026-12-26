@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Production AI Agent System — Live Runtime &amp; Architecture Console</title>
+  <meta name="description" content="Interactive Client, Knowledge Base, Out-of-Band Trace Inspector, and Evaluation Gate for a Production Python AI Agent System." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23065f46'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='monospace' font-weight='700' font-size='14' fill='%23ecfdf5'%3EPA%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">PA</div>
+        <div>
+          <h1 class="brand-title">Production AI Agent Runtime</h1>
+          <p class="brand-sub">Uvicorn · FastAPI · Pydantic · LangGraph · Postgres/pgvector · Redis · LiteLLM · Langfuse/Opik</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary Views">
+        <button id="tab-btn-chat" class="nav-tab active" data-tab="chat">Client Chat</button>
+        <button id="tab-btn-knowledge" class="nav-tab" data-tab="knowledge">Knowledge Base</button>
+        <button id="tab-btn-traces" class="nav-tab" data-tab="traces">Trace Inspector</button>
+        <button id="tab-btn-evals" class="nav-tab" data-tab="evals">Eval Gate</button>
+      </nav>
+
+      <div class="status-cluster">
+        <span id="status-postgres" class="health-chip">Postgres: checking</span>
+        <span id="status-redis" class="health-chip">Redis: checking</span>
+        <span id="status-budget" class="budget-chip">Budget: $0.00 / $1.00</span>
+      </div>
+    </header>
+
+    <div class="workspace-grid">
+      <aside class="architecture-rail" aria-label="9-Layer Architecture Execution Flow">
+        <div class="rail-header">
+          <h2>Execution Path</h2>
+          <span id="rail-corpus-ver" class="mono-meta">v1 · 0 chunks</span>
+        </div>
+
+        <ol id="layer-flow-list" class="layer-list">
+          <li class="layer-item" data-layer="START LOCAL">
+            <div class="layer-row">
+              <span class="layer-name">START LOCAL</span>
+              <span class="layer-badge">BASELINE</span>
+            </div>
+            <p class="layer-desc">Python / notebook → SDK → LLM</p>
+          </li>
+          <li class="layer-item" data-layer="SERVICE EDGE">
+            <div class="layer-row">
+              <span class="layer-name">SERVICE EDGE</span>
+              <span class="layer-badge" id="badge-service-edge">READY</span>
+            </div>
+            <p class="layer-desc">Client → Uvicorn → FastAPI POST /chat</p>
+          </li>
+          <li class="layer-item" data-layer="CONTRACTS">
+            <div class="layer-row">
+              <span class="layer-name">CONTRACTS</span>
+              <span class="layer-badge" id="badge-contracts">READY</span>
+            </div>
+            <p class="layer-desc">Pydantic request &amp; response schemas</p>
+          </li>
+          <li class="layer-item" data-layer="FAST STATE">
+            <div class="layer-row">
+              <span class="layer-name">FAST STATE</span>
+              <span class="layer-badge" id="badge-fast-state">READY</span>
+            </div>
+            <p class="layer-desc">Redis TTL cache, rate limit, session</p>
+          </li>
+          <li class="layer-item" data-layer="AGENT CORE">
+            <div class="layer-row">
+              <span class="layer-name">AGENT CORE</span>
+              <span class="layer-badge" id="badge-agent-core">READY</span>
+            </div>
+            <p class="layer-desc">LangGraph state, tools, checkpoints</p>
+          </li>
+          <li class="layer-item" data-layer="DURABLE DATA">
+            <div class="layer-row">
+              <span class="layer-name">DURABLE DATA</span>
+              <span class="layer-badge" id="badge-durable-data">READY</span>
+            </div>
+            <p class="layer-desc">Postgres + pgvector similarity search</p>
+          </li>
+          <li class="layer-item" data-layer="MODEL ACCESS">
+            <div class="layer-row">
+              <span class="layer-name">MODEL ACCESS</span>
+              <span class="layer-badge" id="badge-model-access">READY</span>
+            </div>
+            <p class="layer-desc">LiteLLM routing, retries, budgets</p>
+          </li>
+          <li class="layer-item" data-layer="OBSERVABILITY">
+            <div class="layer-row">
+              <span class="layer-name">OBSERVABILITY</span>
+              <span class="layer-badge" id="badge-observability">READY</span>
+            </div>
+            <p class="layer-desc">Out-of-band Langfuse / Opik spans</p>
+          </li>
+          <li class="layer-item" data-layer="QUALITY / CI">
+            <div class="layer-row">
+              <span class="layer-name">QUALITY / CI</span>
+              <span class="layer-badge" id="badge-quality">GATE</span>
+            </div>
+            <p class="layer-desc">Pytest · uv lock · Ruff · RAG Evals</p>
+          </li>
+        </ol>
+
+        <div class="rail-footer">
+          <div class="meta-pair">
+            <span>Thread ID</span>
+            <code id="active-thread-label">thread-main</code>
+          </div>
+          <div class="meta-pair">
+            <span>Session ID</span>
+            <code id="active-session-label">default-session</code>
+          </div>
+          <button id="btn-new-thread" class="btn-secondary full-width" type="button">New Conversation Thread</button>
+        </div>
+      </aside>
+
+      <main class="main-stage">
+        <!-- TAB 1: CLIENT CHAT -->
+        <section id="panel-chat" class="tab-panel active" aria-labelledby="tab-btn-chat">
+          <div class="chat-toolbar">
+            <div class="control-group">
+              <label for="select-model-tier">Tier</label>
+              <select id="select-model-tier">
+                <option value="fast">fast</option>
+                <option value="balanced" selected>balanced</option>
+                <option value="reasoning">reasoning</option>
+              </select>
+            </div>
+            <div class="control-group">
+              <label for="select-provider">Route</label>
+              <select id="select-provider">
+                <option value="auto" selected>auto (governed)</option>
+                <option value="openai">openai</option>
+                <option value="anthropic">anthropic</option>
+                <option value="other">other</option>
+                <option value="demo">demo (offline)</option>
+              </select>
+            </div>
+            <label class="toggle-control">
+              <input id="chk-use-cache" type="checkbox" checked />
+              <span>Redis Cache</span>
+            </label>
+            <label class="toggle-control">
+              <input id="chk-human-review" type="checkbox" />
+              <span>Require Review Checkpoint</span>
+            </label>
+          </div>
+
+          <div class="prompt-presets">
+            <button class="preset-chip" type="button" data-prompt="How do Postgres + pgvector and Redis work together in this stack?">
+              Postgres vs Redis roles
+            </button>
+            <button class="preset-chip" type="button" data-prompt="Calculate 2500 * 1200 tokens and explain how LiteLLM governs model access.">
+              Math tool + LiteLLM routing
+            </button>
+            <button class="preset-chip" type="button" data-prompt="Approve policy change to enable strict human review on production deploy.">
+              Trigger checkpoint review
+            </button>
+          </div>
+
+          <div id="chat-messages" class="chat-feed" aria-live="polite">
+            <div class="empty-state">
+              <h3>Ready to execute across all 9 layers</h3>
+              <p>Send a message below to watch <strong>POST /chat</strong> traverse Pydantic validation, Redis rate limiting &amp; TTL caching, LangGraph orchestration, Postgres + pgvector retrieval, LiteLLM routing, and out-of-band tracing.</p>
+            </div>
+          </div>
+
+          <div id="review-banner" class="review-gate hidden" role="region" aria-label="Human Review Checkpoint">
+            <div class="review-header">
+              <strong>LangGraph Checkpoint Paused — Human Review Required</strong>
+              <span id="review-checkpoint-id" class="mono-meta"></span>
+            </div>
+            <textarea id="review-edited-answer" rows="3" placeholder="Optional: edit the draft response before approving..."></textarea>
+            <div class="review-actions">
+              <input id="review-note-input" type="text" placeholder="Reviewer note (e.g., Verified citations)" />
+              <button id="btn-review-approve" class="btn-primary" type="button">Approve &amp; Resume</button>
+              <button id="btn-review-reject" class="btn-danger" type="button">Reject Draft</button>
+            </div>
+          </div>
+
+          <form id="chat-form" class="chat-composer">
+            <label for="chat-input" class="sr-only">Message to agent</label>
+            <textarea id="chat-input" rows="2" placeholder="Ask about your knowledge base, trigger tools, or test checkpoints..." required></textarea>
+            <button id="btn-send-chat" class="btn-primary" type="submit">Send POST /chat</button>
+          </form>
+        </section>
+
+        <!-- TAB 2: KNOWLEDGE BASE (POSTGRES + PGVECTOR) -->
+        <section id="panel-knowledge" class="tab-panel" aria-labelledby="tab-btn-knowledge">
+          <div class="split-panel">
+            <div class="panel-card">
+              <h3>Ingest Document into Postgres + pgvector</h3>
+              <form id="ingest-form" class="stack-form">
+                <label for="ingest-title">Document Title</label>
+                <input id="ingest-title" type="text" placeholder="e.g., Incident Runbook: Redis Failover" required />
+
+                <label for="ingest-source">Source Path / URI</label>
+                <input id="ingest-source" type="text" placeholder="e.g., runbooks/redis-failover.md" value="manual-upload.md" required />
+
+                <label for="ingest-content">Markdown / Text Content</label>
+                <textarea id="ingest-content" rows="6" placeholder="Paste documentation to chunk, embed (384-d), and index with HNSW..." required></textarea>
+
+                <button id="btn-ingest-doc" class="btn-primary" type="submit">Chunk, Embed &amp; Index</button>
+              </form>
+              <p id="ingest-feedback" class="feedback-line"></p>
+            </div>
+
+            <div class="panel-card">
+              <h3>Semantic Similarity Search (&lt;=&gt; Cosine)</h3>
+              <form id="search-form" class="inline-search">
+                <input id="search-query" type="text" placeholder="Search pgvector chunks..." required />
+                <button id="btn-search-docs" class="btn-secondary" type="submit">Search</button>
+              </form>
+              <div id="search-results" class="results-list"></div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-head">
+              <h3>Indexed Documents</h3>
+              <button id="btn-refresh-docs" class="btn-secondary" type="button">Refresh</button>
+            </div>
+            <div id="documents-table-wrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: TRACE INSPECTOR (LANGFUSE / OPIK OUT-OF-BAND) -->
+        <section id="panel-traces" class="tab-panel" aria-labelledby="tab-btn-traces">
+          <div class="split-panel traces-layout">
+            <div class="panel-card">
+              <div class="card-head">
+                <h3>Out-of-Band Traces</h3>
+                <button id="btn-refresh-traces" class="btn-secondary" type="button">Refresh</button>
+              </div>
+              <div id="traces-list" class="traces-list"></div>
+            </div>
+
+            <div class="panel-card">
+              <h3>Span Waterfall &amp; Telemetry</h3>
+              <div id="trace-detail-view" class="trace-detail-empty">
+                Select a trace on the left to inspect per-layer spans, latencies, tokens, and costs.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: EVAL GATE (QUALITY / CI) -->
+        <section id="panel-evals" class="tab-panel" aria-labelledby="tab-btn-evals">
+          <div class="panel-card">
+            <div class="card-head">
+              <div>
+                <h3>Offline AI Evaluation Gate</h3>
+                <p class="muted">Measures retrieval hit rate, keyword recall, citation grounding, and out-of-domain refusal across golden cases.</p>
+              </div>
+              <button id="btn-run-evals" class="btn-primary" type="button">Run Eval Suite</button>
+            </div>
+            <div id="eval-summary-bar" class="eval-summary hidden"></div>
+            <div id="eval-results-wrap" class="results-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
